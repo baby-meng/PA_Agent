@@ -53,15 +53,33 @@ def take_snapshot_from_bars(
     timeframe: str,
     *,
     now_ms: int | None = None,
+    include_unfinished: bool = False,  # 新增参数：是否包含未收盘K线
 ) -> KlineFrame:
     """Build an analysis KlineFrame from a newest-first bar list (same as AI table).
 
-    Uses ``build_analysis_frame``: *n* newest **closed** bars; skips an unclosed
-    bar at index 0 when present.
+    Args:
+        bars_raw: K线数据列表（最新在前）
+        n: 需要的K线数量
+        symbol: 标的代码
+        timeframe: 时间周期
+        now_ms: 当前时间戳（毫秒）
+        include_unfinished: 是否包含未收盘的最新K线。
+                           False (默认): 只使用已收盘的K线。
+                           True: 包含正在进行的最新K线，用于实时分析。
+
+    Uses ``build_analysis_frame``: *n* newest bars; skips an unclosed
+    bar at index 0 when present and include_unfinished is False.
 
     Raises ValueError if insufficient bars are available.
     """
-    frame = build_analysis_frame(bars_raw, n, symbol, timeframe, now_ms=now_ms)
+    frame = build_analysis_frame(
+        bars_raw, 
+        n, 
+        symbol, 
+        timeframe, 
+        now_ms=now_ms,
+        include_unfinished=include_unfinished,  # 传递新参数
+    )
     if frame is None:
         raise ValueError(
             f"Need at least {n} closed bars (or {n + 1} with a forming bar at index 0); "
@@ -77,14 +95,33 @@ def _newest_closed_slice(
     timeframe: str = "",
     symbol: str = "",
     now_ms: int | None = None,
+    include_unfinished: bool = False,  # 新增参数：是否包含未收盘K线
 ) -> list[KlineBar] | None:
-    """Return *n* newest closed bars from a newest-first list.
+    """Return *n* newest bars from a newest-first list.
 
-    Skips index 0 only when it is still forming. Stale ``closed=False`` after
-    halt (e.g. TradingView) is kept as K1.
+    Args:
+        bars_raw: K线数据列表（最新在前）
+        n: 需要的K线数量
+        timeframe: 时间周期
+        symbol: 标的代码
+        now_ms: 当前时间戳（毫秒）
+        include_unfinished: 是否包含未收盘的最新K线。
+                           False (默认): 剔除未收盘K线，只返回已收盘的稳定数据。
+                           True: 返回所有数据，包含正在进行的最新K线。
+
+    Skips index 0 only when it is still forming and include_unfinished is False.
+    Stale ``closed=False`` after halt (e.g. TradingView) is kept as K1.
     """
     if not bars_raw or n < 1:
         return None
+    
+    # 如果用户选择包含未收盘K线，直接返回前n根（即使第一根未收盘）
+    if include_unfinished:
+        if len(bars_raw) < n:
+            return None
+        return list(bars_raw[:n])
+
+    # 原有逻辑：检查并剔除未收盘K线
     forming = has_forming_bar_at_head(
         bars_raw,
         timeframe or None,
@@ -223,11 +260,23 @@ def build_analysis_frame(
     timeframe: str,
     *,
     now_ms: int | None = None,
+    include_unfinished: bool = False,  # 新增参数：是否包含未收盘K线
 ) -> KlineFrame | None:
-    """Build a snapshot for AI analysis: *n* newest **closed** bars only.
+    """Build a snapshot for AI analysis.
 
-    *bars_raw* is newest-first. If ``bars_raw[0].closed`` is False it is the
-    forming bar and is discarded; otherwise all entries are treated as closed.
+    Args:
+        bars_raw: K线数据列表（最新在前）
+        n: 需要的K线数量
+        symbol: 标的代码
+        timeframe: 时间周期
+        now_ms: 当前时间戳（毫秒）
+        include_unfinished: 是否包含未收盘的最新K线。
+                           False (默认): 只使用已收盘的K线，剔除未收盘K线。
+                           True: 包含正在进行的最新K线，用于实时分析。
+
+    *bars_raw* is newest-first. If ``include_unfinished`` is False and 
+    ``bars_raw[0].closed`` is False, it is the forming bar and is discarded.
+    If ``include_unfinished`` is True, all bars including the forming one are used.
 
     Up to ``INDICATOR_WARMUP_BARS`` additional older closed bars are included
     when computing EMA20/ATR14, but only *n* bars are returned in the frame.
@@ -241,9 +290,16 @@ def build_analysis_frame(
         symbol=symbol or None,
         now_ms=now_ms,
     )
-    avail_closed = len(bars_raw) - (1 if forming else 0)
+    
+    # 根据是否包含未收盘K线计算可用数量
+    if include_unfinished:
+        avail_closed = len(bars_raw)  # 包含未收盘的，所有数据都可用
+    else:
+        avail_closed = len(bars_raw) - (1 if forming else 0)
+    
     if avail_closed < n:
         return None
+    
     fetch_n = min(n + INDICATOR_WARMUP_BARS, avail_closed)
     closed_raw = _newest_closed_slice(
         bars_raw,
@@ -251,6 +307,7 @@ def build_analysis_frame(
         timeframe=timeframe,
         symbol=symbol,
         now_ms=now_ms,
+        include_unfinished=include_unfinished,  # 传递新参数
     )
     if closed_raw is None or len(closed_raw) < n:
         return None

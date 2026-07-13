@@ -32,6 +32,12 @@ _KLINE_INDICATOR_NOTE = (
     "指标可能略有差异，勿逐点对比。"
 )
 
+_KLINE_INDICATOR_NOTE_WITH_FORMING = (
+    "说明：下表包含最新一根**未收盘 K 线**（价格实时变动中），其余为已收盘 K 线；几何特征基于全部 K 线。"
+    "EMA20/ATR14 由程序在更老缓冲 K 线上预热后重算，与外盘图表「全历史延续」"
+    "指标可能略有差异，勿逐点对比。**注意：未收盘 K 线的价格和形态可能继续变化，信号可能存在闪烁风险。**"
+)
+
 # ── Language (both stages, thinking + final output) ───────────────────────────
 
 _LANGUAGE_ZH_RULE = """

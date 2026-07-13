@@ -567,6 +567,18 @@ class MainWindow(QMainWindow):
         self._keep_analysis_checkbox.stateChanged.connect(self._on_keep_analysis_checkbox_changed)
         ctrl_layout.addWidget(self._keep_analysis_checkbox)
 
+        # 包含未收盘 K 线分析勾选框：勾选后分析时将包含最新未收盘的 K 线
+        self._include_unfinished_checkbox = QCheckBox("包含未收盘 K 线 (实时分析)")
+        self._include_unfinished_checkbox.setChecked(False)
+        self._include_unfinished_checkbox.setToolTip(
+            "勾选后，提交分析时将包含最新未收盘的 K 线（价格实时变动中），\n"
+            "不等待 K 线收盘。注意：可能导致信号频繁变化。"
+        )
+        self._include_unfinished_checkbox.stateChanged.connect(
+            self._on_include_unfinished_checkbox_changed
+        )
+        ctrl_layout.addWidget(self._include_unfinished_checkbox)
+
         # Reset persisted keep_analysis flag so future restarts also start unchecked
         if _settings is not None:
             try:
@@ -2246,6 +2258,21 @@ class MainWindow(QMainWindow):
             if self._pending_submit_after_close:
                 self._clear_pending_bar_close_wait()
             self._status_bar.showMessage("持续跟踪分析已关闭")
+
+    def _on_include_unfinished_checkbox_changed(self, _state: int) -> None:
+        """Handle include-unfinished checkbox state change.
+        
+        When enabled, analysis will include the latest forming (unfinished) K-line.
+        This allows real-time analysis but may cause signal flickering.
+        """
+        enabled = self._include_unfinished_checkbox.isChecked()
+        if enabled:
+            self._status_bar.showMessage(
+                "已启用未收盘 K 线分析：将包含最新实时变动的 K 线（可能导致信号频繁变化）"
+            )
+        else:
+            self._status_bar.showMessage("已禁用未收盘 K 线分析：仅使用已收盘的稳定 K 线")
+        logger.info("包含未收盘 K 线分析：%s", "启用" if enabled else "禁用")
 
     def _refresh_keep_analysis_sentinel(self) -> None:
         """Sync keep-analysis sentinel after analysis completes.
@@ -4328,17 +4355,27 @@ class MainWindow(QMainWindow):
         *,
         bars_raw: Any = None,
     ) -> Any:
-        """Snapshot for analysis: *bar_count* closed bars (newest forming bar excluded)."""
+        """Snapshot for analysis: *bar_count* closed bars (newest forming bar excluded).
+        
+        If include_unfinished checkbox is checked, includes the latest forming bar.
+        """
         try:
             if bars_raw is None:
                 bars_raw = self._bars_for_analysis_submit(bar_count)
             if not bars_raw:
                 return None
 
+            # Check if user wants to include unfinished/forming K-line
+            include_forming = getattr(self, '_include_unfinished_checkbox', None)
+            if include_forming is not None:
+                include_forming = include_forming.isChecked()
+            else:
+                include_forming = False
+
             return self._build_chart_frame_from_bars(
                 bars_raw,
                 bar_count=bar_count,
-                include_forming=False,
+                include_forming=include_forming,
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Snapshot failed: %s", exc)
