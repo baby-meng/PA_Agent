@@ -2902,6 +2902,14 @@ class MainWindow(QMainWindow):
         self._cancel_analysis_prep_worker()
         prep_id = object()
         self._prep_worker_id = prep_id
+        
+        # Check if user wants to include unfinished/forming K-line
+        include_forming = getattr(self, '_include_unfinished_checkbox', None)
+        if include_forming is not None:
+            include_forming = include_forming.isChecked()
+        else:
+            include_forming = False
+        
         prep = AnalysisPrepWorker(
             bars_raw=list(snapshot_bars),
             symbol=symbol,
@@ -2910,6 +2918,7 @@ class MainWindow(QMainWindow):
             now_ms=self._reference_now_ms(),
             force_incremental=force_incremental,
             incremental_threshold=threshold,
+            include_unfinished=include_forming,
             parent=None,
         )
         self._prep_worker = prep

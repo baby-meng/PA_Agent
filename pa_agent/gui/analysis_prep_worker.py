@@ -34,6 +34,7 @@ class AnalysisPrepWorker(QThread):
         now_ms: int,
         force_incremental: bool,
         incremental_threshold: int,
+        include_unfinished: bool = False,
         parent: Any = None,
     ) -> None:
         super().__init__(parent)
@@ -44,22 +45,24 @@ class AnalysisPrepWorker(QThread):
         self._now_ms = now_ms
         self._force_incremental = force_incremental
         self._incremental_threshold = incremental_threshold
+        self._include_unfinished = include_unfinished
 
     def run(self) -> None:
         try:
-            from pa_agent.data.snapshot import build_display_frame
+            from pa_agent.data.snapshot import build_analysis_frame
             from pa_agent.records.analysis_history import (
                 compute_incremental_bar_delta,
                 find_latest_successful_record,
                 format_bar_ts,
             )
 
-            frame = build_display_frame(
+            frame = build_analysis_frame(
                 self._bars_raw,
                 self._bar_count,
                 self._symbol,
                 self._timeframe,
                 now_ms=self._now_ms,
+                include_unfinished=self._include_unfinished,
             )
             if frame is None:
                 self.failed.emit("数据不足，无法构建分析快照")
