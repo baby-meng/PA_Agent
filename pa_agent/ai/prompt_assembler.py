@@ -991,7 +991,10 @@ class PromptAssembler:
                 f"{bar.low:<9.4f} | {bar.close:<9.4f} | {yang_yin:<4} | {bar.volume:<9.0f} | "
                 f"{ema_str:<10} | {atr_str}"
             )
-        lines.append(_KLINE_INDICATOR_NOTE)
+        # 检测是否包含未收盘 K 线，选择合适的说明文字
+        has_forming_bar = any(not bar.closed for bar in bars)
+        note = _KLINE_INDICATOR_NOTE_WITH_FORMING if has_forming_bar else _KLINE_INDICATOR_NOTE
+        lines.append(note)
         return "\n".join(lines)
 
     @staticmethod
