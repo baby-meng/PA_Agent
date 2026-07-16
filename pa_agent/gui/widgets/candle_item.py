@@ -11,10 +11,10 @@ if TYPE_CHECKING:
     from pa_agent.data.base import KlineBar
 
 # Candle colors — brighter for better contrast on dark backgrounds
-# close >= open → price went UP → green
-# close <  open → price went DOWN → red
-_COLOR_UP = QColor(0, 208, 132)    # #00d084  vivid green
-_COLOR_DOWN = QColor(255, 71, 87)  # #ff4757  vivid red
+# close >= open → price went UP → red
+# close <  open → price went DOWN → green
+_COLOR_UP = QColor(255, 71, 87)  # #ff4757  vivid red
+_COLOR_DOWN = QColor(0, 208, 132)    # #00d084  vivid green
 
 # Candle body width as a fraction of the x-spacing (0..1)
 _BODY_WIDTH = 0.68
